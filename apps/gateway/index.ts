@@ -1,14 +1,20 @@
 import { loadConfig } from './config.js'
 import { createGateway } from './server.js'
+import { inspectRuntime } from './runtime-readiness.js'
+import { createGameplayTransport } from './transport/server.js'
 
 async function main(): Promise<void> {
   const config = loadConfig()
-  const {server, sessions} = createGateway(config)
+  const runtime = await inspectRuntime()
+  const {server, sessions, transport, resourcePacks} = createGateway(config, {runtime,
+    ...(runtime.ready && config.authenticationConfigured ? {transportFactory: (authority, resourcePacks) => createGameplayTransport({authority, packs: resourcePacks, protocol: runtime.protocol, publicOrigin: config.publicUrl, allowedOrigins: config.allowedOrigins, maxConnections: config.maxConnections})} : {})})
   await sessions.load()
   server.listen(config.port, config.bind, () => {
-    console.info(`UGN gateway listening at ${config.publicUrl}. Gameplay remains disabled pending release verification.`)
+    console.info(`UGN gateway listening at ${config.publicUrl}. ${transport ? 'Native client transport is installed; live acceptance remains pending.' : 'Sign-in and native-client configuration must be completed before gameplay.'}`)
   })
   const shutdown = () => {
+    transport?.close()
+    resourcePacks.close()
     server.close(() => process.exit(0))
     server.closeIdleConnections()
     const deadline = setTimeout(() => { server.closeAllConnections(); process.exit(1) }, 10_000)

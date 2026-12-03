@@ -1,10 +1,10 @@
 # UGN WebPlay
 
-An original interactive UGN universe and secure foundation for a Minecraft Java browser client dedicated to `play.universalgaming.us`.
+An original interactive UGN universe and native Minecraft Java browser client dedicated to `play.universalgaming.us`.
 
-**Development preview. Browser multiplayer is not released.** The requested native target is Java **26.2** (protocol 776). The inspected upstream has full protocol/game-data support only through 26.1. Native 26.2 support, online-mode identity binding, authorized assets, and live UGN resource-pack rendering remain mandatory release gates. No older version is silently substituted. See [COMPATIBILITY.md](COMPATIBILITY.md).
+**Development build; live UGN acceptance is pending.** The client targets Java **26.2** (protocol 776), using a pinned maintained native fork reviewed against official registry and wire fixtures. The dedicated gateway binds online-mode authentication to a verified premium profile. Actual Microsoft application configuration, the owner's HTTPS/WSS gateway, and the authorized UGN pack are required for live sign-in and joining. No older version is substituted. See [COMPATIBILITY.md](COMPATIBILITY.md).
 
-Implemented: procedural interactive Three.js planet/stations, accessible HTML navigation and fallback, mobile layouts, settings, optional original ambience, real gateway/server status, official Microsoft PKCE exchange implementation, premium entitlement/profile checks, revocable remembered UGN sessions without persistent service credentials, and bounded resource-pack download/validation/worker/cache/application interfaces.
+Implemented: procedural Three.js planet/stations, accessible fallback, mobile layouts, settings, optional original ambience, actual gateway/server status, Microsoft PKCE exchange, premium entitlement/profile checks, revocable remembered UGN sessions, a native browser runtime, single-use connection admission, and a fixed-destination encrypted Minecraft bridge. Required packs pass a lease-bound HTTPS gateway, hash/archive worker validation and awaited renderer reload before acknowledgement. Service credentials remain in gateway memory.
 
 The repository began with README/license at `2445632`; the older `UGN-Master` source checkpoint was unavailable. The authorized remote is [Universal-Gaming/UGN-Webplay](https://github.com/Universal-Gaming/UGN-Webplay). No prior source or history was overwritten.
 
@@ -17,7 +17,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/setup.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/dev.ps1
 ```
 
-The execution-policy override applies only to that child process. Setup creates `.env` from the safe local template only when it is absent. Frontend: `http://127.0.0.1:5173/`; gateway: `http://127.0.0.1:8080`. No Microsoft application or secrets are supplied in the template. Without approved configuration, sign-in stays unavailable; gameplay always remains closed in this version.
+The execution-policy override applies only to that child process. Setup creates `.env` from the safe local template only when it is absent. Frontend: `http://127.0.0.1:5173/`; gateway: `http://127.0.0.1:8080`. No Microsoft application or secrets are supplied. Build the native runtime before launching gameplay:
+
+```powershell
+npm.cmd run client:build
+npm.cmd run client:dev
+```
+
+The first native build downloads the pinned open-source client/dependencies into ignored `.cache/native/runtime`. Without a verified build and approved application configuration, gameplay remains unavailable. The browser retrieves the exact official client jar at runtime for assets; no Mojang jar or textures are published with this repository.
 
 Equivalent individual commands:
 
@@ -41,7 +48,7 @@ npm.cmd run test:browser
 npm.cmd audit --audit-level=high
 ```
 
-Build outputs: `dist/web/` static frontend and `dist/gateway/` Node backend. `node dist/gateway/index.js` requires a validated environment; use Node's `--env-file` option locally where appropriate. Only `VITE_` public configuration enters the frontend. Never put a credential into a `VITE_` variable.
+`npm run build` builds the pinned native client, static `dist/web/` frontend (including `client/`), verified `dist/client/` runtime inventory and `dist/gateway/` Node backend. `npm run build:app` reuses an already built and verified native client. `node dist/gateway/index.js` requires a validated environment; use Node's `--env-file` option locally where appropriate. Only public `VITE_` configuration enters the frontend. Never put a credential into a `VITE_` variable.
 
 The Pages workflow checks Linux and Windows, unit/integration/security tests, real Chromium desktop/mobile behavior, and builds before publishing the approved testing frontend. Pages hosts no Node gateway. Production builds omit loopback HTTP gateway addresses from local development configuration; configure an authorized HTTPS gateway for public testing.
 
@@ -53,5 +60,6 @@ The Pages workflow checks Linux and Windows, unit/integration/security tests, re
 - [Microsoft app registration, sessions and API](docs/authentication.md).
 - [Upstream source audit](docs/upstream.md), [native compatibility and UGN feature matrix](COMPATIBILITY.md).
 - [Resource-pack security and integration](packages/resource-packs/README.md), [third-party notices](THIRD_PARTY_NOTICES.md).
+- [Included LGPL library sources and replacement builds](patches/client/licenses/REBUILD.md). Original UGN code is MIT; bundled dependencies retain their own licenses.
 
 No official Minecraft game binaries, textures, music, Microsoft client IDs, passwords, or tokens are distributed. UGN WebPlay is not an official Minecraft product and is not associated with Mojang or Microsoft.

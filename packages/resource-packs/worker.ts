@@ -9,7 +9,7 @@ scope.onmessage = (event) => {
   const request = event.data;
   void validateArchive(new Uint8Array(request.bytes), { limits: request.limits }).then((pack) => {
     const files = [...pack.files].map(([name, bytes]) => ({ name, bytes: bytes.buffer as ArrayBuffer }));
-    scope.postMessage({ id: request.id, ok: true, metadata: pack.metadata, expandedBytes: pack.expandedBytes, files }, files.map((file) => file.bytes));
+    scope.postMessage({ id: request.id, ok: true, metadata: pack.metadata, expandedBytes: pack.expandedBytes, decodedImageBytes: pack.decodedImageBytes, files }, files.map((file) => file.bytes));
   }).catch((error: unknown) => {
     scope.postMessage({ id: request.id, ok: false, code: error instanceof PackError ? error.code : 'ZIP', message: error instanceof PackError ? error.message : 'The resource pack could not be safely processed.' });
   });

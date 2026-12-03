@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { zipSync, strToU8, zlibSync } from 'fflate';
-import { downloadPack, MemoryPackCache, PackError, ResourcePackStack, validateArchive, validatePackUrl, verifyPackHash, type PackCache, type PackHash, type PackOffer } from './index.js';
+import { downloadPack, MemoryPackCache, PackError, ResourcePackStack, supportsPackFormat, validateArchive, validatePackUrl, verifyPackHash, type PackCache, type PackHash, type PackOffer } from './index.js';
 import { IndexedDbPackCache } from './indexeddb-cache.js';
 import { validateArchiveOffThread } from './worker-client.js';
 
@@ -99,6 +99,75 @@ test('valid archives retain original data and parsed metadata', async () => {
   assert.equal(result.expandedBytes, metadata.length + file.length);
 });
 
+function metadataArchive(pack: Record<string, unknown>): Uint8Array {
+  return zipSync({ 'pack.mcmeta': strToU8(JSON.stringify({ pack: { description: 'Version range fixture', ...pack } })) }, { level: 0 });
+}
+
+test('native88 metadata accepts modern-only bounds and uses inclusive major/minor compatibility', async () => {
+  for (const bounds of [
+    { min_format: 88, max_format: 88 },
+    { min_format: [88], max_format: [88] },
+    { min_format: [87, 9], max_format: [88, 0] },
+    { min_format: [88, 0], max_format: [88, 0], pack_format: 88 },
+  ]) {
+    const checked = await validateArchive(metadataArchive(bounds));
+    assert.equal(supportsPackFormat(checked.metadata, 88), true);
+    assert.equal(supportsPackFormat(checked.metadata, 89), false);
+  }
+  const allMinors = (await validateArchive(metadataArchive({ min_format: 88, max_format: [88] }))).metadata;
+  assert.deepEqual(allMinors.range, { min: [88, 0], max: [88, 0x7fffffff] });
+  assert.equal(allMinors.format, 88);
+  assert.equal(Object.isFrozen(allMinors.range?.min), true);
+  const futureMinor = await validateArchive(metadataArchive({ min_format: [88, 1], max_format: 88 }));
+  assert.equal(supportsPackFormat(futureMinor.metadata, 88), false, 'A renderer tested at88.0 cannot claim resources introduced in88.1');
+});
+
+test('modern metadata rejects missing, reversed, malformed and inconsistent legacy bounds', async () => {
+  for (const pack of [
+    { pack_format: 88 }, { min_format: 88 }, { max_format: 88 },
+    { min_format: [88, 1], max_format: [88, 0] }, { min_format: 89, max_format: 88 },
+    { min_format: [], max_format: 88 }, { min_format: [88, 0, 1], max_format: 88 },
+    { min_format: 88.5, max_format: 88 }, { min_format: [88, -1], max_format: 88 },
+    { min_format: 88, max_format: [88, 2147483648] }, { min_format: '88', max_format: 88 },
+    { min_format: 88, max_format: 88, supported_formats: 88 },
+    { min_format: 88, max_format: 88, pack_format: 87 },
+    { min_format: 46, max_format: 88 },
+    { min_format: 46, max_format: 88, pack_format: 46 },
+    { min_format: 46, max_format: 88, pack_format: 46, supported_formats: [47, 88] },
+  ]) await assert.rejects(validateArchive(metadataArchive(pack)), errorCode('METADATA'), JSON.stringify(pack));
+});
+
+test('legacy metadata remains supported while cross-version packs must supply consistent modern bounds', async () => {
+  const legacy = await validateArchive(metadataArchive({ pack_format: 46, supported_formats: { min_inclusive: 34, max_inclusive: 46 } }));
+  assert.equal(legacy.metadata.format, 46);
+  assert.equal(supportsPackFormat(legacy.metadata, 34), true);
+  assert.equal(supportsPackFormat(legacy.metadata, 88), false);
+  const crossVersion = await validateArchive(metadataArchive({ pack_format: 46, supported_formats: [46, 88], min_format: 46, max_format: [88, 0] }));
+  assert.equal(crossVersion.metadata.format, 46);
+  assert.equal(supportsPackFormat(crossVersion.metadata, 88), true);
+  for (const pack of [
+    { pack_format: 46, supported_formats: null },
+    { pack_format: 46, supported_formats: [46, 88] },
+    { pack_format: 46, supported_formats: [47, 48] },
+    { pack_format: 46, supported_formats: [46] },
+  ]) await assert.rejects(validateArchive(metadataArchive(pack)), errorCode('METADATA'));
+});
+
+test('format88 stack applies only a range containing tested88.0 and never caches an incompatible modern pack', async () => {
+  const rendered: number[] = [];
+  const stack = new ResourcePackStack({ approvedHosts: hosts }, { supportedPackFormats: [88], apply: async entries => { rendered.push(entries.length); } });
+  const native = metadataArchive({ min_format: 88, max_format: 88 });
+  await stack.add(offer(native), { fetch: async () => response(native) });
+  assert.deepEqual(rendered, [1]);
+  assert.equal(stack.state, 'ready');
+  for (const bounds of [{ min_format: [88, 1], max_format: 88 }, { min_format: 87, max_format: 87 }, { min_format: 89, max_format: 90 }]) {
+    const incompatible = metadataArchive(bounds);
+    await assert.rejects(stack.add(offer(incompatible, 2), { fetch: async () => response(incompatible) }), errorCode('PACK_FORMAT'));
+    assert.deepEqual(rendered, [1]);
+    assert.equal(await stack.cache.get(hash(incompatible)), undefined);
+  }
+});
+
 test('archive path traversal, case collisions and executables are rejected', async () => {
   await assert.rejects(validateArchive(archive({ '../outside.txt': strToU8('bad') })), errorCode('ZIP_PATH'));
   await assert.rejects(validateArchive(archive({ 'assets\\outside.txt': strToU8('bad') })), errorCode('ZIP_PATH'));
@@ -158,10 +227,38 @@ test('PNG validation checks real decoded scanlines, CRC and bounded output', asy
   const png = pngFixture();
   const valid = await validateArchive(archive({ 'assets/ugn/textures/test.png': png }));
   assert.deepEqual(valid.files.get('assets/ugn/textures/test.png'), png);
+  assert.equal(valid.decodedImageBytes, 4);
   const corrupt = png.slice(); corrupt[corrupt.length - 1] ^= 1;
   await assert.rejects(validateArchive(archive({ 'assets/ugn/textures/test.png': corrupt })), errorCode('IMAGE'));
   await assert.rejects(validateArchive(archive({ 'assets/ugn/textures/test.png': pngFixture(new Uint8Array([5, 1, 2, 3, 4])) })), errorCode('IMAGE'));
   await assert.rejects(validateArchive(archive({ 'assets/ugn/textures/test.png': pngFixture(new Uint8Array(1000)) })), errorCode('IMAGE_LIMIT'));
+});
+
+test('individually valid PNGs cannot exceed the aggregate retained-file and decoded RGBA budget', async () => {
+  const png = pngFixture();
+  const bytes = archive({ 'assets/ugn/textures/first.png': png, 'assets/ugn/textures/second.png': png });
+  const valid = await validateArchive(bytes);
+  assert.equal(valid.decodedImageBytes, 8);
+  await assert.rejects(validateArchive(bytes, { limits: { expandedBytes: valid.expandedBytes + 7 } }), errorCode('IMAGE_LIMIT'));
+  const exact = await validateArchive(bytes, { limits: { expandedBytes: valid.expandedBytes + 8 } });
+  assert.equal(exact.decodedImageBytes + exact.expandedBytes, valid.expandedBytes + 8);
+});
+
+test('ordered packs share one combined texture/file memory budget and reject overflow before renderer application', async () => {
+  const bytes = archive({ 'assets/ugn/textures/test.png': pngFixture() });
+  const valid = await validateArchive(bytes);
+  let applications = 0;
+  const stack = new ResourcePackStack({ approvedHosts: hosts, limits: { expandedBytes: valid.expandedBytes * 2 + 7 } }, {
+    supportedPackFormats: [46], apply: async () => { applications++; },
+  });
+  await stack.add(offer(bytes), { fetch: async () => response(bytes) });
+  assert.equal(applications, 1);
+  await assert.rejects(stack.add(offer(bytes, 2)), errorCode('STACK_LIMIT'));
+  assert.equal(applications, 1);
+  assert.deepEqual(stack.appliedIds, [offer(bytes).id]);
+  await stack.remove(offer(bytes).id);
+  await stack.add(offer(bytes, 2));
+  assert.deepEqual(stack.appliedIds, [offer(bytes, 2).id]);
 });
 
 test('worker validation fails explicitly when isolated processing is unavailable or cancelled', async () => {

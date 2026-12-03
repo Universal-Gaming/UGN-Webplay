@@ -11,6 +11,8 @@ From a terminal in the repository root:
 
 `setup.ps1` copies `.env.example` to `.env` only if `.env` does not already exist, then installs the exact npm lockfile with `npm ci`. Review the new local configuration. The gateway's HTTP cookie exception must be explicitly enabled for loopback development and cannot be used with a public listener or production mode. No Microsoft password or secret belongs in a browser configuration variable.
 
+Before testing gameplay, run `npm.cmd run client:build` and `npm.cmd run client:dev`. The first command prepares the exact open-source revision and frozen native dependencies in ignored `.cache/native/runtime`, then produces `dist/client` with verified artifact hashes. The second verifies and copies it into the local frontend. `npm.cmd run build` builds the complete native client, Pages frontend and Node gateway; `npm.cmd run build:app` reuses an existing verified native build. Java25 is needed only to regenerate the official wire/report fixtures, not to build or use WebPlay.
+
 The development runner starts the Vite frontend and TypeScript gateway as owned child processes, hides extra Windows console windows, streams their real output, and stops both when Ctrl+C is pressed or a child unexpectedly exits. It reports a failed child rather than leaving half the development environment running. The Vite local URL is printed on startup. The gateway defaults to `http://127.0.0.1:8080`. `localhost` and `127.0.0.1` are different origins: configure the frontend origin and exact return URL to match the browser URL actually used.
 
 The frontend defaults to port 5173. To use another local frontend port, set `UGN_DEV_WEB_PORT` in the invoking terminal and update the gateway's frontend origin and exact return URL to match. The runner rejects invalid ports and Vite refuses to silently choose an occupied alternative port.
@@ -31,7 +33,7 @@ That invocation applies to the launched PowerShell process. It does not modify m
 | `dev.ps1` | Start frontend and gateway together via `node scripts/dev.mjs`. |
 | `gateway.ps1` | Start only the local TypeScript gateway. |
 | `gateway.ps1 -Production` | Set production mode for this process and run the built gateway; local insecure cookies are rejected. |
-| `build.ps1` | Run type checking and build `dist/web` plus `dist/gateway`; does not certify gameplay. |
+| `build.ps1` | Build the pinned native client, type-check and produce `dist/client`, `dist/web` plus `dist/gateway`; does not certify live gameplay. |
 | `test.ps1` | Run lint, strict type checking and unit/integration/security tests; stop at the first failed command. |
 | `test.ps1 -Browser` | Also run the configured real browser suite. Install its browsers separately. |
 | `backup.ps1` | Check committed history, create a private Git bundle outside the repository, then verify recovery refs. |

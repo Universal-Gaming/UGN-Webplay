@@ -103,6 +103,6 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Inspected gameplay foundation
+## Native browser client
 
-The source-only candidate zardoy/minecraft-web-client and its dependencies are not bundled in the published frontend. Exact revisions and license/asset restrictions are recorded in upstream.lock.json and docs/upstream.md. Preserve upstream notices if integrated; a code license does not grant rights to redistribute Minecraft textures or commercial UGN resource-pack assets.
+The published client includes the pinned open-source minecraft-web-client runtime and reviewed native26.2 dependencies. Its complete notices, collected from the actual bundled modules, are distributed at client/licenses/THIRD_PARTY_NOTICES.txt; the matching package/version/license index is client/licenses/dependencies.json. Original upstream license files are retained under client/licenses/. Exact revisions, immutable archive hashes and asset restrictions are recorded in scripts/client/source-lock.json, upstream.lock.json and docs/upstream.md. A code license does not grant rights to redistribute Minecraft textures or commercial UGN resource-pack assets. Mojang game assets are retrieved and verified in the player browser at runtime, not published with this application.

@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const gateway = 'http://127.0.0.1:8080';
+const frontendOrigin = `http://127.0.0.1:${process.env.UGN_BROWSER_TEST_PORT || 5173}`;
 const status = { gateway: 'online', authenticationConfigured: false, gameplay: { ready: false, reason: 'release checks incomplete' }, server: { state: 'online', version: {name: 'Velocity 1.7.2-26.3', protocol: 777}, players: {online: 0, max: 420}, latencyMs: 48 } };
 async function mockGateway(page: Page, configured = false): Promise<void> {
-  await page.route(`${gateway}/**`, route => {
+  await page.context().route(`${gateway}/**`, route => {
     const path = new URL(route.request().url()).pathname;
     const json = path === '/api/status' ? {...status, authenticationConfigured: configured} : {authenticated: false, remembered: false, gameplayAuthorized: false};
-    return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:5173', 'Access-Control-Allow-Credentials': 'true' } });
+    return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': frontendOrigin, 'Access-Control-Allow-Credentials': 'true' } });
   });
 }
 test('homepage loads a real 3D universe with above-fold Play and no overflow', async ({page}, info) => {
@@ -41,24 +42,22 @@ test('reduced motion and no-WebGL fallback retain accessible navigation and Play
 test('gateway outage stays honest, can be cancelled, and retry uses current status', async ({page}) => {
   await page.route(`${gateway}/**`, route => route.abort('failed')); await page.goto('/'); await expect(page.locator('#gateway-status')).toContainText('Unavailable');
   await page.locator('.hero [data-play]').click(); await expect(page.locator('#launch-dialog-title')).toContainText('couldn’t reach'); await page.getByRole('button', {name:'Cancel', exact:true}).click(); await expect(page.locator('#launch-dialog')).not.toBeVisible();
-  await page.unroute(`${gateway}/**`); await mockGateway(page); await page.locator('.hero [data-play]').click(); await expect(page.locator('#launch-dialog-title')).toContainText('taking shape'); await expect(page.locator('#launch-checks')).toContainText('not released');
+  await page.unroute(`${gateway}/**`); await mockGateway(page); await page.locator('.hero [data-play]').click(); await expect(page.locator('#launch-dialog-title')).toContainText('taking shape'); await expect(page.locator('#launch-checks')).toContainText('still being prepared');
 });
-test('Microsoft sign-in uses a top-level gateway redirect and contains no credentials', async ({page}) => {
+test('Microsoft sign-in opens the secure first-party broker without URL credentials', async ({page}) => {
   await mockGateway(page, true); await page.goto('/'); await page.locator('.hero [data-play]').click(); await page.locator('#remember-browser').uncheck();
-  const request = page.waitForRequest(request => request.url().startsWith(`${gateway}/auth/start`)); await page.getByRole('button', {name:'Sign in with Microsoft', exact:true}).click(); const url = new URL((await request).url()); expect(url.searchParams.get('remember')).toBe('0'); expect(url.searchParams.get('returnTo')).toBe('http://127.0.0.1:5173/'); expect(url.searchParams.has('token')).toBe(false);
+  const opened = page.waitForEvent('popup'); await page.getByRole('button', {name:'Sign in with Microsoft', exact:true}).click(); const popup = await opened; await popup.waitForURL(`${gateway}/launch?**`); const url = new URL(popup.url()); expect(url.searchParams.get('remember')).toBe('0'); expect(url.searchParams.get('returnTo')).toBe(`${frontendOrigin}/`); expect(url.searchParams.get('popup')).toBe('1'); expect(url.searchParams.has('token')).toBe(false); await popup.close();
 });
 test('returning profiles render safely and logout clears the current session', async ({page}) => {
-  await mockGateway(page); await page.route(`${gateway}/api/session`, route => route.fulfill({json:{authenticated:true, remembered:true, profile:{id:'a'.repeat(32),name:'VerifiedPlayer'},minecraftAuthenticationValid:false,gameplayAuthorized:false,csrfToken:'mock-csrf'},headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:5173','Access-Control-Allow-Credentials':'true'}}));
+  await mockGateway(page); await page.route(`${gateway}/api/session`, route => route.fulfill({json:{authenticated:true, remembered:true, profile:{id:'a'.repeat(32),name:'VerifiedPlayer'},minecraftAuthenticationValid:false,gameplayAuthorized:false,csrfToken:'mock-csrf'},headers:{'Access-Control-Allow-Origin':frontendOrigin,'Access-Control-Allow-Credentials':'true'}}));
   await page.goto('/'); await page.locator('.hero [data-play]').click(); await expect(page.locator('#profile-name')).toContainText('VerifiedPlayer'); await expect(page.locator('#profile-session')).toContainText('renewal');
   const logout = page.waitForRequest(request => request.url().endsWith('/auth/logout') && request.method() === 'POST'); await page.locator('#signout').click(); expect((await logout).headers()['x-ugn-csrf']).toBe('mock-csrf');
 });
-test('switch account uses a CSRF-protected top-level POST to the official gateway flow', async ({page}) => {
+test('switch account opens the first-party broker and keeps session secrets out of the URL', async ({page}) => {
   await mockGateway(page, true);
-  await page.route(`${gateway}/api/session`, route => route.fulfill({json:{authenticated:true,remembered:true,profile:{id:'a'.repeat(32),name:'VerifiedPlayer'},minecraftAuthenticationValid:true,gameplayAuthorized:false,csrfToken:'mock-switch-csrf'},headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:5173','Access-Control-Allow-Credentials':'true'}}));
+  await page.route(`${gateway}/api/session`, route => route.fulfill({json:{authenticated:true,remembered:true,profile:{id:'a'.repeat(32),name:'VerifiedPlayer'},minecraftAuthenticationValid:true,gameplayAuthorized:false,csrfToken:'mock-switch-csrf'},headers:{'Access-Control-Allow-Origin':frontendOrigin,'Access-Control-Allow-Credentials':'true'}}));
   await page.goto('/'); await page.locator('.hero [data-play]').click();
-  const posted = page.waitForRequest(request => request.url().endsWith('/auth/switch') && request.method() === 'POST');
-  await page.locator('#switch-account').click(); const request = await posted; const form = new URLSearchParams(request.postData() || '');
-  expect(form.get('csrf')).toBe('mock-switch-csrf'); expect(form.get('returnTo')).toBe('http://127.0.0.1:5173/'); expect(form.get('remember')).toBe('1'); expect(form.has('access_token')).toBe(false);
+  const opened = page.waitForEvent('popup'); await page.locator('#switch-account').click(); const popup = await opened; await popup.waitForURL(`${gateway}/launch?**`); const url = new URL(popup.url()); expect(url.searchParams.get('switch')).toBe('1'); expect(url.searchParams.get('returnTo')).toBe(`${frontendOrigin}/`); expect(url.searchParams.has('csrf')).toBe(false); expect(url.searchParams.has('access_token')).toBe(false); await popup.close();
 });
 test('compatibility check, privacy, diagnostics and mobile navigation work', async ({page}, info) => {
   await mockGateway(page); await page.goto('/');

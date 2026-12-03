@@ -12,6 +12,6 @@
     "declaration": true,
     "sourceMap": false
   },
-  "include": ["*.ts"],
-  "exclude": ["*.test.ts"]
+  "include": ["*.ts", "transport/**/*.ts"],
+  "exclude": ["*.test.ts", "transport/**/*.test.ts"]
 }

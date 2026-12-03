@@ -1,0 +1,49 @@
+{
+  "libraries": [
+    {
+      "name": "@zenfs/core",
+      "version": "2.9.0",
+      "sourceUrl": "https://codeload.github.com/zen-fs/core/tar.gz/2cbc7afb999ef2b8f332277e461ea56d13f9da6a",
+      "sha256": "670685c0daafbb48c9b2b47140722ee8f1264664d025c4f0e2dc47f824ec2c1d",
+      "archiveName": "zenfs-core-2.9.0-source.tar.gz",
+      "revision": "2cbc7afb999ef2b8f332277e461ea56d13f9da6a",
+      "repository": "https://github.com/zen-fs/core"
+    },
+    {
+      "name": "@zenfs/archives",
+      "version": "1.5.0",
+      "sourceUrl": "https://codeload.github.com/zen-fs/archives/tar.gz/cd022d3f66357720c02ccd43f6e8ab8c29de1cba",
+      "sha256": "102e6c3ba84344ed8635a027d26814016045ee9db8bc31be77f69a52a6023ac1",
+      "archiveName": "zenfs-archives-1.5.0-source.tar.gz",
+      "revision": "cd022d3f66357720c02ccd43f6e8ab8c29de1cba",
+      "repository": "https://github.com/zen-fs/archives"
+    },
+    {
+      "name": "@zenfs/streams",
+      "version": "1.0.2",
+      "sourceUrl": "https://codeload.github.com/zen-fs/streams/tar.gz/15c475f90f24496e7c67cde2a1cec5b55ae88837",
+      "sha256": "f67ac6dbbc41ceed60cb6c6d85350fd54bd33b2b5ceeb86d56b18ac787dd0dab",
+      "archiveName": "zenfs-streams-1.0.2-source.tar.gz",
+      "revision": "15c475f90f24496e7c67cde2a1cec5b55ae88837",
+      "repository": "https://github.com/zen-fs/streams"
+    },
+    {
+      "name": "utilium",
+      "version": "3.13.0",
+      "sourceUrl": "https://codeload.github.com/james-pre/utilium/tar.gz/2362adcc6968fb0161ee410bd0c570c580e2e890",
+      "sha256": "860a812fcbcd704fbbef6f226840bed04a4193c5bdb5e365d696abc31c3c2d06",
+      "archiveName": "utilium-3.13.0-source.tar.gz",
+      "revision": "2362adcc6968fb0161ee410bd0c570c580e2e890",
+      "repository": "https://github.com/james-pre/utilium"
+    },
+    {
+      "name": "memium",
+      "version": "1.1.2",
+      "sourceUrl": "https://codeload.github.com/james-pre/memium/tar.gz/9596325404f2e18f66603981bcd12427184ae188",
+      "sha256": "abb9c845b4f7729180088402a57a71d92c4fe2346dc5648c124599969acd98d4",
+      "archiveName": "memium-1.1.2-source.tar.gz",
+      "revision": "9596325404f2e18f66603981bcd12427184ae188",
+      "repository": "https://github.com/james-pre/memium"
+    }
+  ]
+}

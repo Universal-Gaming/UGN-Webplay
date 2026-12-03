@@ -1,6 +1,6 @@
-# Example only; installation and production deployment require owner approval.
+# Adapt to the supplied authorized UGN gateway host/account; no Minecraft/Velocity changes.
 [Unit]
-Description=UGN WebPlay authentication and status gateway
+Description=UGN WebPlay authenticated Minecraft and resource gateway
 After=network-online.target
 Wants=network-online.target
 
@@ -25,7 +25,9 @@ ProtectHome=true
 ReadWritePaths=/var/lib/ugn-webplay
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LimitNOFILE=4096
-MemoryMax=512M
+# Two capped 256 MiB downloads can hold input chunks plus verified output concurrently.
+# Conservative starting ceiling; measure real server usage before changing it.
+MemoryMax=2G
 
 [Install]
 WantedBy=multi-user.target

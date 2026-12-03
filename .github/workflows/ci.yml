@@ -36,6 +36,7 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE_PATH: /UGN-Webplay/
+          VITE_GATEWAY_URL: ${{ vars.UGN_GATEWAY_PUBLIC_URL }}
           UGN_BUILD_ID: ${{ github.sha }}
 
   browser:
@@ -50,10 +51,16 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
+      - name: Build the pinned native client
+        run: npm run client:build
+      - run: npm run client:dev
+      - name: Verify the actual native wire and resource-pack renderer
+        run: npm run client:smoke
       - run: npm run test:browser
-      - run: npm run build
+      - run: npm run build:app
         env:
           VITE_BASE_PATH: /UGN-Webplay/
+          VITE_GATEWAY_URL: ${{ vars.UGN_GATEWAY_PUBLIC_URL }}
           UGN_BUILD_ID: ${{ github.sha }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

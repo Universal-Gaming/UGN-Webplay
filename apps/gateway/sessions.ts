@@ -20,6 +20,7 @@ export class SessionStore {
   readonly #sessions = new Map<string, SessionMetadata>()
   readonly #credentials = new Map<string, Credential>()
   readonly #csrfKey = randomBytes(32)
+  readonly #invalidated = new Set<(hash: string) => void>()
   #write: Promise<void> = Promise.resolve()
   constructor(readonly path?: string, readonly now: () => number = Date.now) {}
   async load(): Promise<void> {
@@ -51,9 +52,34 @@ export class SessionStore {
   }
   get(value: string | undefined): SessionMetadata | undefined {
     if (!value || !/^[A-Za-z0-9_-]{43}$/.test(value)) return undefined
-    const hash = hashSecret(value); const session = this.#sessions.get(hash)
-    if (!session || session.expiresAt <= this.now()) { this.#sessions.delete(hash); this.#credentials.delete(hash); return undefined }
-    return session
+    return this.getByHash(hashSecret(value))
+  }
+  /** Trusted Node-side lookup. Session hashes are never accepted as browser authorization. */
+  getByHash(hash: string): SessionMetadata | undefined {
+    const session = this.#sessions.get(hash)
+    if (!session || session.expiresAt <= this.now()) {
+      if (session) this.invalidate(hash)
+      this.#sessions.delete(hash); this.#credentials.delete(hash); return undefined
+    }
+    return {...session, profile: {...session.profile}}
+  }
+  /** The callback remains on the gateway; this credential must never enter HTTP/WS responses. */
+  async withCredential<T>(hash: string, operation: (profile: Profile, credential: Credential) => Promise<T>): Promise<T> {
+    const session = this.getByHash(hash); const credential = this.#credentials.get(hash)
+    if (!session || !credential || credential.expiresAt <= this.now()) { this.#credentials.delete(hash); throw new Error('Current Minecraft authentication is required') }
+    return operation({...session.profile}, {...credential})
+  }
+  credentialExpiresAt(hash: string): number | undefined {
+    if (!this.getByHash(hash)) return undefined
+    const credential = this.#credentials.get(hash)
+    return credential && credential.expiresAt > this.now() ? credential.expiresAt : undefined
+  }
+  invalidateCredential(hash: string): void { this.#credentials.delete(hash); this.invalidate(hash) }
+  onInvalidated(listener: (hash: string) => void): () => void {
+    this.#invalidated.add(listener); return () => this.#invalidated.delete(listener)
+  }
+  private invalidate(hash: string): void {
+    for (const listener of this.#invalidated) { try { listener(hash) } catch { /* One socket cleanup must not prevent other sessions from being revoked. */ } }
   }
   hasCredential(value: string | undefined): boolean {
     if (!this.get(value) || !value) return false
@@ -64,14 +90,17 @@ export class SessionStore {
   csrf(value: string): string { return createHmac('sha256', this.#csrfKey).update(value).digest('base64url') }
   async revoke(value: string | undefined): Promise<void> {
     if (!value) return
-    const hash = hashSecret(value); this.#sessions.delete(hash); this.#credentials.delete(hash)
+    await this.revokeByHash(hashSecret(value))
+  }
+  async revokeByHash(hash: string): Promise<void> {
+    this.invalidate(hash); this.#sessions.delete(hash); this.#credentials.delete(hash)
     await this.persist()
   }
   prune(): void {
-    for (const [hash, session] of this.#sessions) if (session.expiresAt <= this.now()) { this.#sessions.delete(hash); this.#credentials.delete(hash) }
+    for (const [hash, session] of this.#sessions) if (session.expiresAt <= this.now()) { this.invalidate(hash); this.#sessions.delete(hash); this.#credentials.delete(hash) }
     for (const [hash, credential] of this.#credentials) if (credential.expiresAt <= this.now()) this.#credentials.delete(hash)
   }
-  clearCredentials(): void { this.#credentials.clear() }
+  clearCredentials(): void { for (const hash of this.#credentials.keys()) this.invalidate(hash); this.#credentials.clear() }
   async persist(): Promise<void> {
     if (!this.path) return
     const path = this.path
@@ -89,7 +118,7 @@ export class SessionStore {
   }
 }
 
-export interface AuthTransaction { verifier: string; bindingHash: string; remember: boolean; returnTo: string; intent: 'signin' | 'play'; expiresAt: number; switchAccount: boolean; ownerSessionHash?: string; signal?: AbortSignal }
+export interface AuthTransaction { verifier: string; bindingHash: string; remember: boolean; returnTo: string; intent: 'signin' | 'play'; expiresAt: number; switchAccount: boolean; ownerSessionHash?: string; signal?: AbortSignal; popup?: boolean }
 export class TransactionStore {
   readonly #entries = new Map<string, AuthTransaction>()
   readonly #inFlight = new Set<AuthTransaction>()
@@ -139,7 +168,10 @@ export class TransactionStore {
   }
   cancelSession(value: string | undefined, except?: AuthTransaction): void {
     if (!value || !/^[A-Za-z0-9_-]{43}$/.test(value)) return
-    const hash = hashSecret(value)
+    this.cancelSessionHash(hashSecret(value), except)
+  }
+  cancelSessionHash(hash: string, except?: AuthTransaction): void {
+    if (!/^[a-f0-9]{64}$/.test(hash)) return
     for (const [key, entry] of this.#entries) if (entry !== except && entry.ownerSessionHash === hash) { this.#entries.delete(key); this.cancel(entry) }
     for (const entry of this.#inFlight) if (entry !== except && entry.ownerSessionHash === hash) this.cancel(entry)
   }

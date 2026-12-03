@@ -26,12 +26,13 @@ export function validateArchiveOffThread(bytes: Uint8Array, options: { limits?: 
     worker.onmessageerror = () => finish(new PackError('WORKER', 'The resource pack processing worker returned an invalid result.'));
     worker.onmessage = (event: MessageEvent<{
       id: string; ok: boolean; code: string; message: string; metadata: ValidatedPack['metadata'];
-      expandedBytes: number; files: { name: string; bytes: ArrayBuffer }[];
+      expandedBytes: number; decodedImageBytes: number; files: { name: string; bytes: ArrayBuffer }[];
     }>) => {
       const result = event.data;
       if (result.id !== id) return;
       if (!result.ok) { finish(new PackError(result.code, result.message)); return; }
-      finish({ metadata: result.metadata, expandedBytes: result.expandedBytes, files: new Map(result.files.map((file) => [file.name, new Uint8Array(file.bytes)])) });
+      if (!Number.isSafeInteger(result.decodedImageBytes) || result.decodedImageBytes < 0) { finish(new PackError('WORKER', 'The resource pack worker did not verify its decoded texture memory.')); return; }
+      finish({ metadata: result.metadata, expandedBytes: result.expandedBytes, decodedImageBytes: result.decodedImageBytes, files: new Map(result.files.map((file) => [file.name, new Uint8Array(file.bytes)])) });
     };
     const input = bytes.slice().buffer;
     try { worker.postMessage({ id, bytes: input, limits: options.limits }, [input]); }

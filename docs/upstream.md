@@ -17,7 +17,7 @@ node scripts/audit-upstream.mjs
 
 The importer creates/reuses only `upstream/minecraft-web-client`, verifies its exact remote, refuses uncommitted changes and external symlinks, checks out the reviewed detached revision, and verifies the upstream pnpm lockfile SHA-256. It uses sparse checkout for code/license/configuration inspection and excludes the root asset directories. It does not delete an existing checkout or install/run upstream dependencies.
 
-The audit verifies the npm archive's SHA-512 integrity before reading its data indexes. It exits **1** for the currently missing native 26.2 dataset and remaining release gates. This is the expected blocked compatibility result, not a successful release check. The script does not download packages automatically. To independently inspect the newest reviewed package:
+The audit verifies the stock npm archive's SHA-512 integrity before reading its data indexes. It exits **1** for that baseline's missing native26.2 dataset and remaining release gates. It describes the stock release, independently of the maintained native fork now integrated into UGN. This is not a successful live release check. The script does not download packages automatically. To inspect the newest reviewed stock package:
 
 ```powershell
 npm.cmd pack minecraft-data@3.119.0 --pack-destination .cache/upstream-audit --silent
@@ -40,17 +40,18 @@ node scripts/probe-server.mjs
 
 The status script never logs in, accepts no custom destination, does not follow SRV redirection, validates all resolved addresses, limits response bytes/time, and outputs only bounded version/count data. The reported response time includes TCP establishment and is not an isolated Minecraft ping measurement.
 
-## Integrating the actual client
+## UGN integration and remaining acceptance
 
-The source is a useful mature foundation, but deploying its unmodified build would violate the requested UGN behavior and security boundary. In particular:
+UGN builds a dedicated patched client. Deploying the unmodified upstream build would violate its fixed-destination and credential boundary. The integration now:
 
-1. Confirm the actual Universal SMP backend release with the owner. The Velocity proxy currently advertises a range through 26.3, which does not prove its backend version.
-2. Add/review native target packet codecs and gameplay registries, then target-specific chunk/entity/item fixtures. Do not declare native compatibility by mapping 26.2 to 26.1 data.
-3. Remove upstream public server lists, custom proxy/host fields, offline identities, token-cache persistence, and “Pretend Installed” pack behavior.
-4. Replace the upstream auth/transport boundary with a UGN-only gateway that binds the verified premium identity to actual online-mode session join, rejects substituted account names/UUIDs, and keeps credentials in memory. A website cookie check followed by arbitrary TCP forwarding is insufficient.
-5. Feed real server resource-pack offers into the UGN bounded validator/downloader/cache, apply all required assets to the renderer, then send the appropriate successful-load status for the verified target protocol. Required pack failure must terminate joining.
-6. Resolve asset distribution rights. The upstream build imports `mc-assets` and copies entity textures into its output; an MIT code license or npm `license` field does not establish permission to redistribute Mojang textures or UGN commercial custom assets. Do not publish that output until authorized retrieval/distribution is established.
-7. Reproduce a frozen upstream dependency install/build and run unit, browser, protocol, adversarial, and owner-authorized live gameplay tests. Record actual output/screenshots/performance. The current work does not claim this upstream build was run.
+1. Targets the owner's specified26.2 backend using reviewed maintained native forks and official registry/chunk/attribute/interaction/login/pack fixtures. The proxy's26.3 advertisement alone remains insufficient evidence of a live native join.
+2. Removes public server/offline launch routes, arbitrary proxy/host selection, persisted connection credentials and premature pack acceptance.
+3. Uses a source/nonce/origin-bound authenticated parent handoff, fresh single-use ticket, premium identity checks and gateway-only official session join before forwarding encrypted UGN gameplay.
+4. Applies actual server pack offers through the host-approved, lease-bound gateway and worker/hash/stack validator; successful native pack acknowledgement awaits actual renderer reload. The original browser fixture exercises this path; actual UGN/Nexo assets remain unprovided.
+5. Excludes game jars/textures/sounds/models from the distributable. The browser retrieves and verifies the exact official client jar at runtime, then derives assets in memory. This does not authorize redistribution of commercial UGN assets.
+6. Reproduces a frozen isolated native dependency build with exact archive hashes and records notices from actual bundled modules. See `scripts/client/source-lock.json`, `scripts/client/pnpm-lock.yaml` and the generated `client/licenses/` output. Native dependency audit findings are separate from the root application's audit.
+
+Run `npm run client:build` to build this runtime; `npm run client:dev` installs the verified output for local development. Full live account sign-in, UGN world/Nexo rendering and sustained gameplay acceptance still require the actual deployment/configuration inputs. See [compatibility evidence](../COMPATIBILITY.md) and [test results](../TEST_RESULTS.md).
 
 ## Primary sources
 

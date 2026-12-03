@@ -16,10 +16,15 @@ export const DEFAULT_PACK_LIMITS: Readonly<PackLimits> = Object.freeze({
   jsonBytes: 4 * 1024 * 1024, imageDimension: 8192, imagePixels: 32 * 1024 * 1024, audioBytes: 32 * 1024 * 1024,
 });
 export interface DownloadPolicy { approvedHosts: readonly string[]; timeoutMs?: number; maxRedirects?: number; limits?: Partial<PackLimits> }
+export type PackVersion = readonly [major: number, minor: number];
+export interface PackFormatRange { readonly min: PackVersion; readonly max: PackVersion }
 export interface ValidatedPack {
   files: ReadonlyMap<string, Uint8Array>;
-  metadata: Readonly<{ format: number; description: unknown }>;
+  /** format preserves pack_format (or the modern minimum major); range governs compatibility. */
+  metadata: Readonly<{ format: number; range?: PackFormatRange; description: unknown }>;
   expandedBytes: number;
+  /** Logical RGBA residency of every validated PNG, including unused textures. */
+  decodedImageBytes: number;
 }
 export interface AppliedPack extends ValidatedPack { offer: Readonly<PackOffer> }
 export interface RendererAdapter {
@@ -46,6 +51,61 @@ function limits(overrides: Partial<PackLimits> = {}): PackLimits {
 }
 function cancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new PackError('CANCELLED', 'Resource pack preparation was cancelled.');
+}
+const maximumPackComponent = 0x7fffffff;
+function packInteger(value: unknown, minimum = 1): value is number {
+  return Number.isInteger(value) && Number(value) >= minimum && Number(value) <= maximumPackComponent;
+}
+function packVersion(value: unknown, upper: boolean): PackVersion {
+  const values: unknown[] = Array.isArray(value) ? value : [value];
+  if (values.length < 1 || values.length > 2 || !packInteger(values[0]) || (values.length === 2 && !packInteger(values[1], 0))) throw new PackError('METADATA', 'The resource pack has an invalid format version.');
+  return Object.freeze([values[0], values.length === 2 ? Number(values[1]) : upper ? maximumPackComponent : 0]);
+}
+function comparePackVersions(first: PackVersion, second: PackVersion): number {
+  return first[0] - second[0] || first[1] - second[1];
+}
+function legacyPackRange(value: unknown): PackFormatRange {
+  let min: unknown, max: unknown;
+  if (Array.isArray(value)) {
+    if (value.length !== 2) throw new PackError('METADATA', 'The legacy resource pack format range is invalid.');
+    [min, max] = value;
+  } else if (value && typeof value === 'object') {
+    const range = value as Record<string, unknown>;
+    min = range.min_inclusive; max = range.max_inclusive;
+  } else min = max = value;
+  if (!packInteger(min) || !packInteger(max) || min > max) throw new PackError('METADATA', 'The legacy resource pack format range is invalid.');
+  return Object.freeze({ min: Object.freeze([min, 0]) as PackVersion, max: Object.freeze([max, maximumPackComponent]) as PackVersion });
+}
+/** Official 25w31a/1.21.9 metadata semantics, retained by Java26.2 resource format88.0. */
+function packMetadata(value: unknown): ValidatedPack['metadata'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new PackError('METADATA', 'The resource pack is missing valid root pack.mcmeta metadata.');
+  const pack = value as Record<string, unknown>;
+  if (!Object.hasOwn(pack, 'description') || (Object.hasOwn(pack, 'pack_format') && !packInteger(pack.pack_format))) throw new PackError('METADATA', 'The resource pack is missing valid root pack.mcmeta metadata.');
+  const modern = Object.hasOwn(pack, 'min_format') || Object.hasOwn(pack, 'max_format');
+  let range: PackFormatRange;
+  if (modern) {
+    if (!Object.hasOwn(pack, 'min_format') || !Object.hasOwn(pack, 'max_format')) throw new PackError('METADATA', 'Modern resource packs must declare both format bounds.');
+    range = Object.freeze({ min: packVersion(pack.min_format, false), max: packVersion(pack.max_format, true) });
+    if (comparePackVersions(range.min, range.max) > 0) throw new PackError('METADATA', 'The resource pack format range is reversed.');
+    if (range.min[0] < 65) {
+      if (!packInteger(pack.pack_format) || !Object.hasOwn(pack, 'supported_formats')) throw new PackError('METADATA', 'A pack supporting legacy formats must preserve its legacy metadata.');
+      const legacy = legacyPackRange(pack.supported_formats);
+      if (legacy.min[0] !== range.min[0] || legacy.max[0] !== range.max[0]) throw new PackError('METADATA', 'Legacy and modern resource pack ranges disagree.');
+    } else if (Object.hasOwn(pack, 'supported_formats')) throw new PackError('METADATA', 'Modern-only resource packs cannot declare supported_formats.');
+  } else {
+    if (!packInteger(pack.pack_format) || pack.pack_format >= 65) throw new PackError('METADATA', 'Modern resource packs must declare both format bounds.');
+    range = legacyPackRange(Object.hasOwn(pack, 'supported_formats') ? pack.supported_formats : pack.pack_format);
+    if (range.max[0] >= 65) throw new PackError('METADATA', 'A resource pack declaring modern support must provide modern format bounds.');
+  }
+  if (packInteger(pack.pack_format) && (pack.pack_format < range.min[0] || pack.pack_format > range.max[0])) throw new PackError('METADATA', 'The resource pack format is outside its declared range.');
+  return Object.freeze({ format: packInteger(pack.pack_format) ? pack.pack_format : range.min[0], range, description: pack.description });
+}
+/** Numeric renderer declarations represent the actually tested major.0 version. */
+export function supportsPackFormat(metadata: ValidatedPack['metadata'], format: number): boolean {
+  if (!packInteger(format)) return false;
+  if (!metadata.range) return metadata.format === format;
+  const version: PackVersion = [format, 0];
+  return comparePackVersions(metadata.range.min, version) <= 0 && comparePackVersions(version, metadata.range.max) <= 0;
 }
 function validHash(hash: PackHash): void {
   const length = hash.algorithm === 'SHA-1' ? 40 : hash.algorithm === 'SHA-256' ? 64 : 0;
@@ -311,6 +371,7 @@ export async function validateArchive(bytes: Uint8Array, options: { limits?: Par
   const files = new Map<string, Uint8Array>();
   let metadata: unknown;
   let expandedBytes = 0;
+  let decodedImageBytes = 0;
   for (let index = 0; index < directory.length; index++) {
     cancelled(options.signal);
     const entry = directory[index]!;
@@ -321,6 +382,7 @@ export async function validateArchive(bytes: Uint8Array, options: { limits?: Par
       entryBytes += chunk.length;
       expandedBytes += chunk.length;
       if (entryBytes > entry.expanded || entryBytes > budget.entryBytes || expandedBytes > budget.expandedBytes) throw new PackError('ZIP_LIMIT', 'The resource pack exceeded its actual decompression budget.');
+      if (expandedBytes + decodedImageBytes > budget.expandedBytes) throw new PackError('IMAGE_LIMIT', 'The resource pack exceeds its combined file and decoded texture memory budget.');
       crc = crcUpdate(crc, chunk);
       chunks.push(chunk.slice());
     };
@@ -344,14 +406,21 @@ export async function validateArchive(bytes: Uint8Array, options: { limits?: Par
     let at = 0;
     for (const chunk of chunks) { output.set(chunk, at); at += chunk.length; }
     const parsed = validateFile(entry.name, output, budget);
+    if (/\.png$/i.test(entry.name)) {
+      // validatePng has checked the real image header and decoded scanlines.
+      // ZIP and PNG compression can each make enormous textures look tiny.
+      const image = new DataView(output.buffer, output.byteOffset, output.byteLength);
+      decodedImageBytes += image.getUint32(16) * image.getUint32(20) * 4;
+      if (expandedBytes + decodedImageBytes > budget.expandedBytes) throw new PackError('IMAGE_LIMIT', 'The resource pack exceeds its combined file and decoded texture memory budget.');
+    }
     if (entry.name === 'pack.mcmeta') metadata = parsed;
     files.set(entry.name, output);
     if (index % 16 === 15) await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
   const pack = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>).pack : undefined;
-  if (!pack || typeof pack !== 'object' || !Number.isSafeInteger((pack as Record<string, unknown>).pack_format) || Number((pack as Record<string, unknown>).pack_format) < 1 || !('description' in pack)) throw new PackError('METADATA', 'The resource pack is missing valid root pack.mcmeta metadata.');
+  const checkedMetadata = packMetadata(pack);
   cancelled(options.signal);
-  return { files, expandedBytes, metadata: Object.freeze({ format: Number((pack as Record<string, unknown>).pack_format), description: (pack as Record<string, unknown>).description }) };
+  return { files, expandedBytes, decodedImageBytes, metadata: checkedMetadata };
 }
 
 /** Stores only validated non-sensitive compressed resource assets, with LRU eviction. */
@@ -410,7 +479,8 @@ export class ResourcePackStack {
   }
   private async apply(next: AppliedPack[], signal?: AbortSignal): Promise<void> {
     cancelled(signal);
-    if (next.length > 16 || next.reduce((total, entry) => total + entry.expandedBytes, 0) > limits(this.policy.limits).expandedBytes) {
+    if (next.length > 16 || next.some(entry => !Number.isSafeInteger(entry.decodedImageBytes) || entry.decodedImageBytes < 0)
+      || next.reduce((total, entry) => total + entry.expandedBytes + entry.decodedImageBytes, 0) > limits(this.policy.limits).expandedBytes) {
       throw new PackError('STACK_LIMIT', 'The resource pack stack exceeds its memory budget.');
     }
     this.currentState = 'applying';
@@ -453,7 +523,7 @@ export class ResourcePackStack {
         }
         this.currentState = 'validating';
         const validated = await this.validator(bytes, { limits: this.policy.limits, signal: options.signal });
-        if (!this.renderer.supportedPackFormats.includes(validated.metadata.format)) throw new PackError('PACK_FORMAT', 'The verified renderer does not support this resource pack format.');
+        if (!this.renderer.supportedPackFormats.some(format => supportsPackFormat(validated.metadata, format))) throw new PackError('PACK_FORMAT', 'The verified renderer does not support this resource pack format.');
         const next = this.stack.slice();
         const entry: AppliedPack = { ...validated, offer: Object.freeze({ ...snapshot, hash: Object.freeze(snapshot.hash) }) };
         const index = next.findIndex((pack) => pack.offer.id === snapshot.id);

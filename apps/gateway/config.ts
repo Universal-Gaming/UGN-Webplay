@@ -6,8 +6,18 @@ export interface GatewayConfig {
   port: number; bind: string; publicUrl: string; allowedOrigins: Set<string>; returnUrls: Set<string>
   clientId: string; clientSecret: string; redirectUri: string; authenticationConfigured: boolean
   insecureLocalCookie: boolean; rememberDays: number; storePath?: string
+  maxConnections: number; maxConnectionsPerProfile: number
+  resourcePackHosts: readonly string[]; resourcePackMaxBytes: number; resourcePackTimeoutMs: number
 }
 const loopback = (host: string) => ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)
+export function validateResourcePackHosts(value: string | undefined): readonly string[] {
+  if (!value?.trim()) return Object.freeze([])
+  const hosts = value.split(',').map(host => host.trim().toLowerCase())
+  if (hosts.length > 16 || hosts.some(host => host.length > 253 || !host.includes('.') || host.endsWith('.') || /^[\d.]+$/.test(host)
+    || /(?:^|\.)(?:localhost|local|internal|home|test|invalid)$/.test(host)
+    || host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))) throw new Error('Resource pack hosts must be exact approved public HTTPS FQDNs')
+  return Object.freeze([...new Set(hosts)])
+}
 function integer(value: string | undefined, fallback: number, min: number, max: number): number {
   const number = value === undefined || value === '' ? fallback : Number(value)
   if (!Number.isSafeInteger(number) || number < min || number > max) throw new Error('Invalid gateway numeric configuration')
@@ -46,5 +56,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   return {port, bind, publicUrl: publicUrl.origin, allowedOrigins, returnUrls, clientId,
     clientSecret: env.UGN_MICROSOFT_CLIENT_SECRET || '', redirectUri: redirect.href,
     authenticationConfigured: Boolean(clientId && env.UGN_MICROSOFT_SERVICES_APPROVED === 'true'),
-    insecureLocalCookie, rememberDays: integer(env.UGN_REMEMBER_DAYS, 30, 1, 30), ...(storePath ? {storePath} : {})}
+    insecureLocalCookie, rememberDays: integer(env.UGN_REMEMBER_DAYS, 30, 1, 30), ...(storePath ? {storePath} : {}),
+    maxConnections: integer(env.UGN_MAX_CONNECTIONS, 100, 1, 1000), maxConnectionsPerProfile: integer(env.UGN_MAX_CONNECTIONS_PER_PROFILE, 1, 1, 2),
+    resourcePackHosts: validateResourcePackHosts(env.UGN_RESOURCE_PACK_HOSTS),
+    resourcePackMaxBytes: integer(env.UGN_RESOURCE_PACK_MAX_BYTES, 268435456, 1, 268435456),
+    resourcePackTimeoutMs: integer(env.UGN_RESOURCE_PACK_TIMEOUT_MS, 120000, 1, 300000)}
 }

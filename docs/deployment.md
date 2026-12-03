@@ -1,50 +1,80 @@
-# Hosting and deployment
+﻿# Hosting and deployment
 
-The frontend is static output in `dist/web`. The built Node gateway is `dist/gateway/index.js`. A GitHub Pages deployment hosts only the frontend; it cannot execute Node, hold private OAuth credentials, or open Minecraft TCP connections. Browser gameplay remains blocked until the native target protocol, authenticated identity binding, authorized assets, real pack application, and live acceptance gates pass.
+UGN WebPlay has a static frontend/native browser client and a separate Node gateway. GitHub Pages hosts the frontend; the gateway needs an authorized UGN server with HTTPS/WSS and outbound access to official authentication services, the fixed Minecraft destination and approved resource hosts. Players install neither Java nor a launcher. Build tools run on the maintainer's computer or build host.
 
-## Local-only development
+## Build both parts
 
-Use `scripts/windows/setup.ps1` and `dev.ps1` as described in [windows.md](windows.md). Keep both services on loopback and explicitly enable the development cookie exception only there. A browser on another computer cannot use the owner's localhost gateway. Authentication still requires a legitimate approved Microsoft registration and exact configured redirect URI; development mode does not replace it.
+Use the pinned Node runtime, npm lockfile and native source/package locks. From the project root:
 
-## GitHub Pages testing
+```text
+npm ci
+npm run build
+```
 
-Use the repository's Pages workflow for the approved development branch. Set the Pages source to GitHub Actions in repository settings if required. Checks must pass before uploading/deploying the static artifact. The Vite base path must include the repository path for Pages hosting, for example `/UGN-Webplay/`. Future custom-domain builds can use `/`.
+The native builder prepares pinned source/dependencies, applies reviewed data/UGN integration and emits `dist/client` with a content-hashed runtime manifest. Code licenses are retained; unreviewed game assets are excluded from the distributable and authorized official assets are retrieved at runtime. A Java 25 JDK is required when regenerating official protocol fixtures, not by players. See [native verification](../scripts/native/README.md).
 
-Only explicitly public frontend configuration belongs in a Vite build variable. Configure an authorized reachable HTTPS gateway origin when one exists. Leave it unset when there is no testing gateway: the frontend should display its unavailable state without inventing connectivity or player counts. Never publish a localhost gateway URL as a working gateway for other players, put Microsoft credentials in GitHub Pages, or use an unrelated public proxy.
+`build` runs the native `client:build` and then `build:app`. The UGN frontend is `dist/web`; Node output is `dist/gateway`. The application build verifies/copies the native runtime into `dist/web/client` after Vite. Publish the complete `dist/web` directory. Preserve `dist/client` beside the gateway project root for its independent artifact check even when Pages serves the client. Deploy matching verified artifacts, root ESM `package.json` and production dependencies. `build:app` alone reuses an existing verified native build; it does not replace an initial full build.
 
-The frontend and gateway may be cross-site. The gateway's Secure/HttpOnly/SameSite=Lax cookies then require the supported top-level gateway launch page; background requests from GitHub Pages may not authenticate. Configure exact frontend return URLs, including repository subpaths and trailing slashes. See [authentication.md](authentication.md) for the first-party broker and Microsoft setup. Same-site UGN subdomains are preferred for a future production arrangement.
+Run source/security/unit checks and browser/protocol integration tests first. A built runtime is separate from actual account, backend-version, required-pack and world interaction acceptance. Fixtures and status responses do not establish completed live acceptance.
 
-## Separate production gateway
+## Local development
 
-The files in `deployment/` are examples only. Installing them or changing UGN infrastructure is not part of the automated preview release. The owner must approve actual deployment, hostnames, certificates, firewall changes and service accounts.
+Follow [Windows setup](windows.md). After building the native runtime, prepare the Vite copy with:
 
-For Rocky Linux or another compatible Node host:
+```text
+npm run client:dev
+```
 
-1. Provision the project's pinned supported Node.js runtime, a dedicated unprivileged service account, and a private configuration directory.
-2. Check out the verified application commit and run `npm ci`, required checks, and `npm run build`. Preserve the root `package.json` (`type: module`) and production dependencies next to the built gateway.
-3. Set `NODE_ENV=production`, `UGN_GATEWAY_BIND=127.0.0.1`, the exact HTTPS public gateway origin, approved HTTPS frontend origin, exact frontend return URLs, and exact `/auth/callback` redirect. Disable `UGN_DEV_INSECURE_COOKIE`. Configure the Microsoft application only after required service approval.
-4. If remembered profiles must survive gateway restart, set `UGN_SESSION_STORE_PATH` to a service-account-only file outside static/public/source backup paths, for example `/var/lib/ugn-webplay/sessions.json`. It contains only hashed session identifiers and minimal profile metadata. Current Minecraft credentials never survive restart.
-5. Adapt [the systemd example](../deployment/ugn-gateway.service.example) or the host's supervised process mechanism. Start with `node dist/gateway/index.js` from the project root. Resource limits in the example are starting values, not validated concurrency guarantees.
-6. Adapt [the Nginx example](../deployment/nginx.conf.example), install valid certificates for the actual gateway hostname, check `nginx -t`, and expose HTTPS while keeping the Node listener private. Preserve the exact public Host header. Do not expose a backend listener or administrative endpoint to arbitrary clients.
+Keep listeners on loopback and explicitly use the development cookie exception only there. Choose an unoccupied frontend port and configure its exact origin/return URL. Another player's computer cannot use the maintainer's localhost gateway. Local sign-in still needs the real approved Microsoft registration and exact callback; no account-ownership or online-mode bypass exists.
 
-The Nginx example disables access logging and discards gateway server errors to prevent OAuth query strings from entering logs. Configure sanitized operational monitoring before a production launch. Ensure any global proxy/CDN/load-balancer logging also excludes callback query strings, cookies and authorization headers. The Node application emits fixed startup/failure messages and does not log provider responses or credentials.
+## GitHub Pages
 
-The gateway does not currently trust forwarded client-IP headers. Behind a reverse proxy, its per-IP request limit consequently applies to the proxy address. Preserve this security boundary; review a constrained trusted-proxy design and test its capacity before opening production authentication to a large community. Do not accept arbitrary `X-Forwarded-For` as a workaround.
+Publish `dist/web` after required checks. Configure Pages to use GitHub Actions. The Vite base path must match the repository path, such as `/UGN-Webplay/`; custom-domain root builds can use `/`. The native iframe lives under that same frontend origin at `client/`; the gateway remains separate.
+
+Build `VITE_GATEWAY_URL` with the actual reachable HTTPS gateway origin. Only public values belong in `VITE_` variables. Leave it empty if no reachable gateway is configured. A localhost HTTP URL is not a public service. Microsoft secrets and service credentials never belong in Pages output or GitHub artifacts.
+
+For cross-site Pages hosting, Play opens the gateway first-party popup. Its verified cookie session returns a one-use nonce-bound handoff by exact-origin/window `postMessage`; the frontend redeems it into a five-minute opaque UGN authorization held only in memory. Connection tickets appear only in the first WebSocket message. Microsoft credentials stay on the gateway. Third-party cookies and hidden iframes are unnecessary. Popup blocking/COOP separation has an explicit retry path; see [authentication](authentication.md). Configure canonical return URLs including subpaths and trailing slashes.
+
+## Existing UGN gateway host
+
+Use the supplied UGN hostname, administrative connection method and service account within the authorized gateway deployment scope. These examples do not change live Minecraft/Velocity configuration. The Minecraft destination remains `play.universalgaming.us:25565` unless a verified server-policy change is reviewed.
+
+For Rocky Linux or another Node host:
+
+1. Provision the pinned Node runtime and an unprivileged gateway account. Run from the project root containing `dist/gateway`, its ESM package metadata/dependencies and verified `dist/client`.
+2. Set production mode, loopback bind, actual HTTPS gateway origin, exact frontend origin/return URL and gateway `/auth/callback`. Disable insecure development cookies. Supply the approved Microsoft application ID and any required confidential-client secret privately. The services-approved flag records real application authorization; it does not create approval.
+3. For remembered profiles across restart, use a private service-account-only metadata path such as `/var/lib/ugn-webplay/sessions.json`. Only hashes and minimal profile metadata persist; reusable Microsoft/Minecraft credentials do not. Restrict configuration/environment-file permissions and exclude them from shared backups.
+4. Adapt [the systemd example](../deployment/ugn-gateway.service.example) or supervised process mechanism. Its 2 GiB memory ceiling accommodates two capped buffered pack downloads conservatively; measure real load before changing limits. It is not a concurrency guarantee.
+5. Adapt [the Nginx example](../deployment/nginx.conf.example), install valid certificates for the actual host, run `nginx -t`, and keep Node private behind HTTPS. Preserve public Host. Apply only the gateway's authorized networking changes; do not weaken Minecraft online mode, forwarding security or anti-cheat.
+
+The example suppresses sensitive request/error details. Sanitized monitoring must exclude cookies, Authorization headers, callback codes, handoffs, tickets and original asset URLs, including CDN/load-balancer logs. Node emits fixed operational messages rather than provider payloads.
+
+Forwarded client IPs remain untrusted. Behind Nginx, per-IP request limits apply to the proxy address. Measure login capacity and implement a constrained tested trusted-proxy policy before increasing exposure. Arbitrary `X-Forwarded-For` cannot select the rate-limit identity.
+
+## Required server resource packs
+
+Set `UGN_RESOURCE_PACK_HOSTS` to exact authorized HTTPS FQDNs from the real server's pack offers, comma-separated. No schemes, paths, ports or wildcards. Empty denies downloads and is not a complete pack configuration. Confirm the actual asset host and usage rights. Only trusted packets on the authenticated UGN connection register offers; clients cannot choose retrieval URLs.
+
+Every DNS answer must be public. The validated address snapshot is pinned into HTTPS lookup while certificate hostname checks remain enabled. At most three redirects are allowed; every target is revalidated. No cookie, Authorization header or referrer goes to asset hosts. SHA-1 must match the real server offer before response bytes are emitted; missing/malformed hashes fail explicitly. The child validates archive/JSON/images in a worker and reports success only after actual renderer application.
+
+The default compressed limit is 256 MiB and can be lowered. At most two responses globally and one per lease retain a reservation, including slow downstream delivery. The preparation deadline defaults to 120 seconds and permits at most 300. Nginx's pack-specific read timeout is 310 seconds so it does not cut off hash-first preparation prematurely. The parent browser has a 300-second end-to-end deadline and reports actual received bytes; preparation can precede the first response byte. Cancellation, logout, lease closure, hash mismatch and failed required packs do not report success.
+
+The parent fetches using its memory-only authorization and a matching live lease/registered pack ID, then transfers bytes to its exact native iframe channel. After five-minute admission expiry, a restricted copy remains usable only for packs on the exact connection created from that grant. It cannot read session metadata or reconnect; lease closure, logout or session expiry revokes it. IDs in paths do not authorize access alone. Bounded content-hashed browser asset caches remain separate from authentication.
 
 ## Pterodactyl
 
-Use a Node.js egg/runtime compatible with the pinned project version. Retain the built gateway, root ESM package metadata and required production dependencies. Configure the startup command as:
+Retain verified builds, root ESM metadata and production dependencies with a compatible Node runtime. Start from the project root:
 
 ```text
 node dist/gateway/index.js
 ```
 
-Configure production environment variables privately through the panel's supported secret/environment mechanism. Keep the allocation private behind the approved HTTPS/WSS reverse proxy, preserve Host, and provide private writable storage only for optional minimal remembered-session metadata. Do not put secrets into startup arguments, a frontend bundle, shared server files or logs. A panel allocation alone does not provide trusted HTTPS or an authorized Microsoft callback.
+Use the panel's private environment mechanism and a private writable metadata path appropriate to that container; systemd's `/var/lib` path may not exist there. Keep the allocation behind the approved HTTPS/WSS proxy and preserve Host. No secrets in startup arguments, shared/public files or frontend bundles. An allocation alone provides neither trusted TLS nor a Microsoft callback.
 
-## Health, readiness and shutdown
+## Readiness and shutdown
 
-`GET /healthz` returns HTTP 200 when the process responds. `GET /readyz` deliberately returns HTTP 503 while gameplay release gates remain unmet. These endpoints have different meanings: a healthy development gateway is not a playable client. `GET /api/status` provides a briefly cached, bounded, read-only UGN status observation. It does not establish online-mode authentication or backend native version support.
+`/healthz` reports process health. `/readyz` returns 200 only when the actual native runtime passes manifest/artifact checks, a gameplay transport is installed and approved application configuration is present; otherwise 503 explains the missing setup. `productionAccepted:false` remains independent. Real account login, backend compatibility, world rendering and UGN asset acceptance still need live verification.
 
-SIGINT/SIGTERM stop accepting connections, close idle connections, and enforce a 10-second shutdown deadline. In-memory Minecraft credentials are cleared on server close. A restarted gateway can recognize a remembered profile only if protected metadata storage was configured; it must obtain fresh authorized credentials for later gameplay.
+`/api/status` includes cached read-only server observations and public pack-host/size policy. An advertised proxy version does not prove the backend version. Wrong working directories, missing `dist/client`, changed artifacts or absent setup must leave readiness false; never bypass checks with an environment flag.
 
-Do not automatically deploy the production gateway or change Velocity/Minecraft online mode, forwarding security, plugins or resource-pack URLs. Actual server configuration and authorized pack contents must be supplied and verified before their acceptance tests can pass.
+SIGINT/SIGTERM close transport and pack service, stop admission, and enforce a ten-second shutdown deadline. Memory credentials/grants are discarded. A protected remembered profile can survive restart; future gameplay still obtains fresh authorized Minecraft credentials.
