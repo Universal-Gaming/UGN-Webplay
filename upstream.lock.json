@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-03",
+  "purpose": "Source inspection only; not a verified playable UGN runtime",
+  "client": {
+    "repository": "https://github.com/zardoy/minecraft-web-client.git",
+    "revision": "9f11bcac972b55dcc52c7e664aa03c1a9cee7324",
+    "historicalRevision": "30e61a62e9dd6a2242209275e2becaae20d5b5ba",
+    "pnpmLockSha256": "6145075eef8804b22655777633bfd13ffb3dbf0e2b4a184dd14b9214101f8742",
+    "license": "MIT",
+    "packageManager": "pnpm@10.32.1"
+  },
+  "transport": {
+    "repository": "https://github.com/zardoy/prismarinejs-net-browserify.git",
+    "revision": "18e867b7befe124a227dde33eeb197718f01222c",
+    "license": "MIT",
+    "copyright": "2014 emersion"
+  },
+  "protocol": {
+    "repository": "https://github.com/PrismarineJS/node-minecraft-protocol.git",
+    "revision": "dacf62ef40cc559429537a303ac246ee9cede175",
+    "highestDeclaredRelease": "26.1"
+  },
+  "data": {
+    "name": "minecraft-data",
+    "version": "3.117.0",
+    "integrity": "sha512-glKv0EEmVwKvJwdNAKAal2P7gi/nijU9rEMp8gJmqYYRVswS6hA0q9566lcGHH07Ocmpqw5bMRbARC25pR13gA==",
+    "highestDataset": "26.1",
+    "additionalInspectedVersion": "3.119.0",
+    "additionalIntegrity": "sha512-RElo0o2RooEzpeQO+QEHzTmHVTgOdbbomGQYBmWIaU1pupEmAItQb+LpJyL2EDXmpKicOU4swtBVzwIWae5l5g=="
+  },
+  "renderer": {
+    "name": "minecraft-renderer",
+    "version": "0.1.156",
+    "integrity": "sha512-ZqRCcGKIGK2YwiSrgqDWSWMdT0oL7dInSN4CmrFZKrBOj9VEfYVxXXffZ2K2ftirXybc6vnAhuptN6G5jF32TQ==",
+    "license": "MIT"
+  },
+  "requestedTarget": { "edition": "Java", "version": "26.2", "protocol": 776, "dataVersion": 4903 },
+  "releaseGates": {
+    "nativeTargetProtocolVerified": false,
+    "onlineModeIdentityBindingVerified": false,
+    "authorizedAssetDistributionVerified": false,
+    "actualUgnResourcePackVerified": false,
+    "liveGameplayAcceptanceVerified": false
+  }
+}

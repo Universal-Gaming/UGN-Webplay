@@ -1,0 +1,31 @@
+# Example only; installation and production deployment require owner approval.
+[Unit]
+Description=UGN WebPlay authentication and status gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ugn-gateway
+Group=ugn-gateway
+WorkingDirectory=/opt/ugn-webplay
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/ugn-webplay/gateway.env
+ExecStart=/usr/bin/node /opt/ugn-webplay/dist/gateway/index.js
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+StateDirectory=ugn-webplay
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ugn-webplay
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=4096
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
