@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function gitOutput(args, options = {}) {
@@ -14,7 +14,10 @@ export function gitOutput(args, options = {}) {
 export function assertSafeHistory(repository = projectRoot) {
   const readGit = (args, options = {}) => gitOutput(args, {cwd: repository, ...options});
   const top = readGit(['rev-parse', '--show-toplevel']).toString('utf8').trim();
-  if (relative(realpathSync(repository), realpathSync(top)) !== '') throw new Error('Git repository does not match the UGN project directory.');
+  // On Windows the JS realpath implementation preserves 8.3 aliases such as
+  // RUNNER~1, while Git reports expanded names. Native canonicalization resolves
+  // both through the OS without accepting a different directory or ancestor.
+  if (relative(realpathSync.native(repository), realpathSync.native(top)) !== '') throw new Error('Git repository does not match the UGN project directory.');
   const changes = readGit(['status', '--porcelain', '--untracked-files=normal']).toString('utf8');
   if (changes.trim()) throw new Error('Commit or preserve the working-tree changes before backup/sync. Only committed history can be bundled.');
   const paths = readGit(['-c', 'core.quotepath=false', 'log', '--all', '--format=', '--name-only', '-z'])
@@ -74,7 +77,7 @@ export function assertSafeHistory(repository = projectRoot) {
   return {objects: objects.length, blobs: blobs.length};
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && relative(realpathSync.native(fileURLToPath(import.meta.url)), realpathSync.native(resolve(process.argv[1]))) === '') {
   try {
     const result = assertSafeHistory();
     console.log(`Tracked-history checks passed (${result.objects} objects, ${result.blobs} file versions). Review staged changes for secrets before committing.`);

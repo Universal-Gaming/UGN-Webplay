@@ -6,7 +6,7 @@ December 3, 2026. Local Windows environment: Node.js 26.13.0, npm 11.20.0, Playw
 | --- | --- |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed strict TypeScript |
-| `npm test` | **54 passed, 0 failed, 0 skipped** |
+| `npm test` | **58 passed, 0 failed, 0 skipped** on local Windows; two Windows-specific alias cases are intentionally skipped on Linux |
 | `npx playwright test --reporter=list` | **30 passed**, desktop/mobile Chromium, final full run 3.0 minutes |
 | `npm run build` | Static frontend, isolated worker and compiled Node gateway produced successfully |
 | `npm audit --audit-level=high` | **0 vulnerabilities reported** for the locked application dependencies |
@@ -17,7 +17,7 @@ December 3, 2026. Local Windows environment: Node.js 26.13.0, npm 11.20.0, Playw
 | Native upstream audit | Correctly fails release readiness: full26.2 dataset and required acceptance gates absent |
 | PowerShell maintenance | AST/runtime/origin validation passed; isolated clean preserved source/private env; startup failure stopped its owned child gateway |
 
-The tests exercise official-service response fixtures, real HTTP callbacks and cancellation races, replay/expiry/CSRF/origin checks, remembered metadata restart behavior without persistent credentials, public-address rejection, actual fragmented loopback Minecraft status TCP, capped resource downloads, hashes, ZIP/JSON/PNG hostile fixtures, renderer-application failure semantics, async cache failures, preferences, and Git-history backup/sync guards.
+The tests exercise official-service response fixtures, real HTTP callbacks and cancellation races, replay/expiry/CSRF/origin checks, remembered metadata restart behavior without persistent credentials, public-address rejection, actual fragmented loopback Minecraft status TCP, capped resource downloads, hashes, ZIP/JSON/PNG hostile fixtures, renderer-application failure semantics, async cache failures, preferences, and Git-history backup/sync guards. Windows CI exposed an 8.3 short-path mismatch after the initial local pass; native canonicalization fixed it. Added regressions execute real short-path CLI entry points, verify and recover a Git bundle, reject dirty source, and prevent internal backup destinations including names beginning with two dots.
 
 Browser tests execute the real Three.js renderer and dedicated resource workers. They cover above-fold Play, overflow, station/FAQ/tab navigation, mobile navigation, reduced-motion and no-WebGL fallback, GPU disposal/recreation, truthful outages/retry/cancel, top-level sign-in/account-switch requests, returning profiles/logout, compatibility/privacy/diagnostics, actual IndexedDB reload persistence, corruption eviction, LRU budgets, own-store clearing and restricted-storage fallback. Authentication navigation is intercepted with controlled responses; it does not contact a real Microsoft account.
 
