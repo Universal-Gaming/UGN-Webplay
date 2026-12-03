@@ -1,0 +1,45 @@
+{
+  "name": "ugn-webplay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24 <27"
+  },
+  "scripts": {
+    "dev": "vite --config vite.config.ts",
+    "dev:all": "node scripts/dev.mjs",
+    "gateway": "node --env-file-if-exists=.env --import tsx apps/gateway/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint apps packages patches tests scripts --no-warn-ignored",
+    "test": "node scripts/test.mjs",
+    "test:browser": "playwright test",
+    "client:build": "node scripts/client/build.mjs --install",
+    "client:dev": "node scripts/client/copy.mjs --dev",
+    "client:smoke": "node scripts/client/smoke.mjs",
+    "build:app": "npm run typecheck && node scripts/license-notices.mjs && vite build --config vite.config.ts && node scripts/client/copy.mjs --web && tsc -p apps/gateway/tsconfig.build.json",
+    "build": "npm run client:build && npm run build:app",
+    "preview": "vite preview --config vite.config.ts --host 127.0.0.1",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "ipaddr.js": "2.5.0",
+    "three": "0.187.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1"
+  }
+}

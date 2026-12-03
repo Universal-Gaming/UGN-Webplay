@@ -1,0 +1,8 @@
+* text=auto
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.yml text eol=lf
+
+# These exact upstream license texts have pinned byte digests in the build.
+patches/client/licenses/GPL-3.0.txt text eol=lf
+patches/client/licenses/LGPL-3.0.txt text eol=lf
