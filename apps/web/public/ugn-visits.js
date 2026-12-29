@@ -1,3 +1,4 @@
+/* global document, location */
 /* UGN public page-visit counter; no requests on local previews. */
 (function(){
  const official=location.hostname==="webplay.universalgaming.us";
