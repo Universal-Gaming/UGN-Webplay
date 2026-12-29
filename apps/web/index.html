@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#080c20" />
     <meta name="description" content="Discover UGN WebPlay, a browser client in development for Universal SMP. Explore the project and planned Minecraft Java account connection experience." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://textures.minecraft.net; connect-src 'self' https: http://127.0.0.1:8080 http://localhost:8080; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://textures.minecraft.net https://hits.sh; connect-src 'self' https: http://127.0.0.1:8080 http://localhost:8080; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <title>UGN WebPlay — Minecraft Browser Client | Universal Gaming Network</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="canonical" href="https://webplay.universalgaming.us/" />
@@ -23,6 +23,7 @@
     <meta name="twitter:title" content="UGN WebPlay — Minecraft Browser Client | Universal Gaming Network" />
     <meta name="twitter:description" content="Discover UGN WebPlay, a browser client in development for Universal SMP. Explore the project and planned Minecraft Java account connection experience." />
     <meta name="twitter:image" content="https://projects.universalgaming.us/social-preview-v3.png" />
+  <style>#ugn-visit-counter{display:inline-flex;align-items:center;vertical-align:middle;width:max-content;max-width:100%;padding:4px 7px;border:1px solid #514373;border-radius:6px;background:#10162a;color:#e6edff;font:600 11px/1.2 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;pointer-events:none;box-sizing:border-box}#ugn-visit-counter img{display:block;height:20px;width:auto;max-width:100%;object-fit:contain}#ugn-visit-counter[hidden],#ugn-visit-counter [hidden]{display:none!important}</style>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -37,7 +38,7 @@
       <section class="hero" id="home" aria-labelledby="hero-title">
         <div class="hero-nebula" aria-hidden="true"></div>
         <div class="hero-copy">
-          <p class="eyebrow"><span class="tiny-orbit" aria-hidden="true"></span> UNIVERSAL GAMING NETWORK</p>
+          <p class="eyebrow"><span class="tiny-orbit" aria-hidden="true"></span> UNIVERSAL GAMING NETWORK</p><span id="ugn-visit-counter" title="Total page visits, including repeat visits" hidden><span id="ugn-visit-fallback" role="status">Visits: …</span><img id="ugn-visit-badge" alt="Total page visits, including repeat visits" height="20" referrerpolicy="no-referrer" hidden></span>
           <h1 id="hero-title">YOUR NEXT<br>ADVENTURE IS<br><span>ONE CLICK AWAY.</span></h1>
           <p class="hero-description">A whole universe, right in your browser.<br>Discover the next way to explore Universal SMP with your Minecraft Java account.</p>
           <div class="hero-buttons"><button class="button button-primary button-launch" data-play><span class="play-glyph" aria-hidden="true">▶</span> PLAY UNIVERSAL SMP</button><a class="button button-outline" href="#explore">EXPLORE THE UNIVERSE</a></div>
@@ -92,5 +93,6 @@
     <dialog id="info-dialog" class="app-dialog" aria-labelledby="info-title"><button class="dialog-close icon-button" data-close="info-dialog" aria-label="Close information">×</button><p class="eyebrow" id="info-eyebrow">UGN WEBPLAY</p><h2 id="info-title">Information</h2><div id="info-content" class="info-content"></div><div class="dialog-actions"><button class="button button-outline" data-close="info-dialog">Close</button></div></dialog>
     <div id="toast" class="toast" role="status" hidden></div>
     <script type="module" src="./src/main.ts"></script>
+  <script defer src="./ugn-visits.js"></script>
   </body>
 </html>
