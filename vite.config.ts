@@ -19,6 +19,6 @@ export default defineConfig(({ mode }) => {
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   build: { outDir: resolve('dist/web'), emptyOutDir: true, target: 'es2022' },
   define: { __BUILD_ID__: JSON.stringify(process.env.UGN_BUILD_ID || 'local'), 'import.meta.env.VITE_GATEWAY_URL': JSON.stringify(gatewayOrigin) },
-  plugins: [{ name: 'ugn-gateway-policy', transformIndexHtml(html) { return html.replace("connect-src 'self' https: http://127.0.0.1:8080 http://localhost:8080", `connect-src 'self' ${gatewayOrigin}`).replace("form-action 'none'", `form-action 'self' ${gatewayOrigin}`); } }],
+  plugins: [{ name: 'ugn-gateway-policy', transformIndexHtml(html) { return html.replace("connect-src 'self' https: http://127.0.0.1:8080 http://localhost:8080", `connect-src 'self' ${gatewayOrigin} https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://region1.analytics.google.com`).replace("form-action 'none'", `form-action 'self' ${gatewayOrigin}`); } }],
   };
 });
