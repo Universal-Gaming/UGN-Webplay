@@ -1,0 +1,25 @@
+{
+  "client": {"repository":"https://github.com/zardoy/minecraft-web-client.git","revision":"9f11bcac972b55dcc52c7e664aa03c1a9cee7324","license":"MIT"},
+  "packageManager":"pnpm@10.32.1",
+  "renderer":"0.1.156",
+  "rendererRevision":"7a71f9920c531f61e337832c1f230ce144b494fd",
+  "workerBuilder":{"name":"esbuild","version":"0.28.2","lockfile":"package-lock.json"},
+  "securityOverrides":{
+    "prosemirror-view":"1.42.3",
+    "prosemirror-model":"1.25.8",
+    "markdown-it":"14.3.3",
+    "linkify-it":"5.0.2",
+    "lodash":"4.18.1",
+    "lodash-es":"4.18.1",
+    "ajv@<7":"6.14.0",
+    "js-cookie":"3.0.7",
+    "ws@>=8 <9":"8.23.1"
+  },
+  "nativePackages": {
+    "minecraft-data":{"revision":"706e92e22bf60845bc8616f3d41afd8803fc65df","url":"https://github.com/Complexity-ML/node-minecraft-data-26.2/releases/download/complexity-26.2.5/minecraft-data-complexity-26.2.5.tgz","sha256":"be871aa93d91733a37b296b6fe3cca4ec5333707d3474eb868979a4b567b0196"},
+    "minecraft-protocol":{"revision":"b474ebe04dda69f3939e7103925fceb610fd504c","url":"https://github.com/Complexity-ML/node-minecraft-protocol-26.2/releases/download/complexity-26.2.3/minecraft-protocol-complexity-26.2.3.tgz","sha256":"8b72d382e3cc06779b2b54fc3e402291f46df3bc28fcc2c189b1fc25b3895dab","license":"BSD-3-Clause"},
+    "mineflayer":{"revision":"5662305a63c1f60df869a95c19b4715d11c38497","url":"https://github.com/Complexity-ML/mineflayer-26.2/releases/download/complexity-26.2.3/mineflayer-complexity-26.2.3.tgz","sha256":"8e692c7bac7cca3eb4f09ff91b021dbe620b6beff925836c36df6f4e6f3d212e","license":"MIT"},
+    "prismarine-chunk":{"revision":"7b7b24d12b0b3bb3fc2bd65f47b029afdebbb892","url":"https://github.com/Complexity-ML/prismarine-chunk-26.2/releases/download/complexity-26.2.0/prismarine-chunk-complexity-26.2.0.tgz","sha256":"259cb8234f428349eeee947a0f12ecddbb98792b6f37f59af2426dd9fedaf7cc","license":"MIT"},
+    "prismarine-physics":{"revision":"e912d0e0e85e617cc631eeab9b557dfead32b91b","url":"https://github.com/Complexity-ML/prismarine-physics-26.2/releases/download/complexity-26.2.0/prismarine-physics-complexity-26.2.0.tgz","sha256":"ce40438bb01a071fdf52474976eacf9254858012e819aaf41654212e28ab1653","license":"MIT"}
+  }
+}

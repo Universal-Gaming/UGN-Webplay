@@ -1,0 +1,20 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { correctNative26_2Data } from '../../packages/protocol/native-data.ts';
+
+const root = realpathSync.native(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
+if (!process.argv[2]) throw new Error('Pass the installed reviewed minecraft-data package directory.');
+const directory = realpathSync.native(resolve(process.argv[2]));
+const difference = relative(root, directory);
+if (!difference || difference === '..' || difference.startsWith(`..${sep}`) || isAbsolute(difference)) throw new Error('Only an isolated package inside the UGN workspace may be patched.');
+const manifest = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'));
+if (manifest.name !== 'minecraft-data' || manifest.version !== '3.111.0+complexity.26.2.5') throw new Error('This is not the reviewed immutable native minecraft-data package version.');
+const data = resolve(directory, 'minecraft-data/data/pc/26.2');
+const names = ['version', 'protocol', 'blocks', 'items', 'entities', 'particles', 'sounds', 'attributes'];
+const files = Object.fromEntries(await Promise.all(names.map(async name => [name, JSON.parse(await readFile(resolve(data, `${name}.json`), 'utf8'))])));
+const corrected = correctNative26_2Data(files);
+await writeFile(resolve(data, 'protocol.json'), JSON.stringify(corrected.protocol, null, 2) + '\n');
+await writeFile(resolve(data, 'sounds.json'), JSON.stringify(corrected.sounds, null, 2) + '\n');
+console.log(JSON.stringify(corrected.evidence));
